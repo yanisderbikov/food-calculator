@@ -44,23 +44,48 @@ final class FoodCalculatorUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Овсянка с бананом"].waitForExistence(timeout: 5))
         snapshot("01-diary")
 
-        // Добавить приём пищи.
-        app.navigationBars.buttons["Добавить"].tap()
-        app.buttons["Рецепт"].tap()
-        app.buttons["Обед: рис с курицей"].tap()
-        XCTAssertTrue(app.buttons["Весь рецепт — 400 г"].waitForExistence(timeout: 3))
-        snapshot("03-add-meal")
+        // Быстрое добавление: круглый «+» справа снизу, по умолчанию — порции.
+        app.buttons["Быстро добавить"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Что съел"].waitForExistence(timeout: 3))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Обед: рис с курицей")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["½"].waitForExistence(timeout: 3))
+        app.buttons["½"].tap()
+        XCTAssertTrue(app.staticTexts["Итого · 200 г"].exists)
+        snapshot("03-quick-add-portions")
+
+        app.buttons["Граммы"].tap()
+        let gramsField = app.textFields["gramsField"]
+        XCTAssertTrue(gramsField.waitForExistence(timeout: 3))
+        XCTAssertEqual(gramsField.value as? String, "200")
+        snapshot("04-quick-add-grams")
+        app.buttons["Порции"].tap()
         app.navigationBars["Что съел"].buttons["Добавить"].tap()
         XCTAssertEqual(app.staticTexts.matching(identifier: "Обед: рис с курицей").count, 2)
+
+        // Прогресс.
+        app.tabBars.buttons["Прогресс"].tap()
+        XCTAssertTrue(app.buttons["Изменить цель"].waitForExistence(timeout: 3))
+        snapshot("05-progress")
+        app.swipeUp()
+        snapshot("05b-progress-log")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Вчера")).firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Вчера"].waitForExistence(timeout: 3))
+        snapshot("06-progress-day-log")
+        app.navigationBars["Вчера"].buttons.firstMatch.tap()
+
+        app.buttons["Изменить цель"].tap()
+        XCTAssertTrue(app.navigationBars["Цель"].waitForExistence(timeout: 3))
+        snapshot("07-goal")
+        app.navigationBars["Цель"].buttons["Отмена"].tap()
 
         // Рецепты.
         app.tabBars.buttons["Рецепты"].tap()
         XCTAssertTrue(app.staticTexts["Мои рецепты"].waitForExistence(timeout: 3) || app.staticTexts["МОИ РЕЦЕПТЫ"].exists)
-        snapshot("04-recipes")
+        snapshot("08-recipes")
 
         app.staticTexts["Обед: рис с курицей"].tap()
         XCTAssertTrue(app.buttons["Добавить продукт"].waitForExistence(timeout: 3))
-        snapshot("05-recipe-editor")
+        snapshot("09-recipe-editor")
 
         // Новый продукт прямо из поиска.
         app.buttons["Добавить продукт"].tap()
@@ -75,11 +100,20 @@ final class FoodCalculatorUITests: XCTestCase {
             input.tap()
             input.typeText(value)
         }
-        snapshot("06-new-product")
+        snapshot("10-new-product")
         app.navigationBars["Новый продукт"].buttons["Сохранить"].tap()
 
         XCTAssertTrue(app.staticTexts["Гречка"].waitForExistence(timeout: 3))
-        snapshot("07-recipe-with-new-product")
+    }
+
+    func testRemovingGoalShowsSetGoalButton() {
+        app.tabBars.buttons["Прогресс"].tap()
+        app.buttons["Изменить цель"].tap()
+        app.buttons["Убрать цель"].tap()
+        XCTAssertTrue(app.buttons["Задать цель на день"].waitForExistence(timeout: 3))
+
+        app.tabBars.buttons["Дневник"].tap()
+        XCTAssertTrue(app.buttons["Задать цель на день"].waitForExistence(timeout: 3))
     }
 
     /// Сохраняет скриншот в xcresult и, если задана `SCREENSHOT_DIR`, в папку на диске.

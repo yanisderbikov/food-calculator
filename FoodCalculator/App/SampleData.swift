@@ -41,6 +41,19 @@ enum SampleData {
         let today = calendar.startOfDay(for: .now)
         context.insert(MealEntry(recipe: breakfast, grams: 380, eatenAt: today.addingTimeInterval(9 * 3600)))
         context.insert(MealEntry(recipe: lunch, grams: 250, eatenAt: today.addingTimeInterval(14 * 3600)))
+
+        // Прошлые дни — чтобы было что показать на вкладке «Прогресс».
+        let history: [(daysAgo: Int, breakfast: Double, lunch: Double)] = [
+            (1, 380, 800), (2, 570, 600), (3, 190, 400), (4, 380, 700), (5, 380, 400), (6, 570, 800),
+        ]
+        for item in history {
+            let day = calendar.date(byAdding: .day, value: -item.daysAgo, to: today)!
+            context.insert(MealEntry(recipe: breakfast, grams: item.breakfast, eatenAt: day.addingTimeInterval(9 * 3600)))
+            context.insert(MealEntry(recipe: lunch, grams: item.lunch, eatenAt: day.addingTimeInterval(14 * 3600)))
+        }
+
+        let weekAgo = calendar.date(byAdding: .day, value: -6, to: today)!
+        context.insert(NutritionGoal(effectiveFrom: weekAgo, kcal: 2000, protein: 120, fat: 60, carbs: 220))
         try? context.save()
     }
 }

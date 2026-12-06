@@ -8,7 +8,7 @@ struct DiaryView: View {
 
     var body: some View {
         NavigationStack {
-            DayEntriesList(day: day)
+            DayLogList(day: day)
                 .navigationTitle(title)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -30,12 +30,18 @@ struct DiaryView: View {
     }
 }
 
-/// Список записей за конкретный день (вынесен ради динамического `@Query`).
-private struct DayEntriesList: View {
+/// Итог и записи за конкретный день (вынесен ради динамического `@Query`).
+/// Используется в «Дневнике» и в логе дня на вкладке «Прогресс».
+struct DayLogList: View {
+    let day: Date
+
     @Environment(\.modelContext) private var context
     @Query private var entries: [MealEntry]
+    @Query(sort: \NutritionGoal.effectiveFrom) private var goals: [NutritionGoal]
+    @State private var isEditingGoal = false
 
     init(day: Date) {
+        self.day = day
         let start = Calendar.current.startOfDay(for: day)
         let end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
         _entries = Query(
@@ -47,12 +53,16 @@ private struct DayEntriesList: View {
     var body: some View {
         List {
             Section {
-                MacroSummaryView(nutrition: entries.map(\.nutrition).sum)
+                MacroSummaryView(nutrition: entries.map(\.nutrition).sum, goal: goal)
+                if goal == nil {
+                    Button("Задать цель на день", systemImage: "target") { isEditingGoal = true }
+                }
             }
 
             Section("Приёмы пищи") {
                 if entries.isEmpty {
                     Text("Пока ничего. Нажми «+», чтобы добавить, что съел.")
+                        .accessibilityIdentifier("emptyDayHint")
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(entries) { entry in
@@ -65,6 +75,13 @@ private struct DayEntriesList: View {
             }
         }
         .animation(.default, value: entries.count)
+        .sheet(isPresented: $isEditingGoal) {
+            GoalFormView(current: nil)
+        }
+    }
+
+    private var goal: DailyGoal? {
+        goals.goal(on: day)
     }
 }
 

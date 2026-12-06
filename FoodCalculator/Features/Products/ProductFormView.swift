@@ -33,10 +33,10 @@ struct ProductFormView: View {
                 }
 
                 Section {
-                    numberRow("Белки", value: $protein, unit: "г")
-                    numberRow("Жиры", value: $fat, unit: "г")
-                    numberRow("Углеводы", value: $carbs, unit: "г")
-                    numberRow("Калории", value: $kcal, unit: "ккал", placeholder: estimatedKcal.formattedKcal)
+                    NumberFieldRow(title: "Белки", value: $protein, unit: "г")
+                    NumberFieldRow(title: "Жиры", value: $fat, unit: "г")
+                    NumberFieldRow(title: "Углеводы", value: $carbs, unit: "г")
+                    NumberFieldRow(title: "Калории", value: $kcal, unit: "ккал", placeholder: estimatedKcal.formattedKcal)
                 } header: {
                     Text("На 100 г")
                 } footer: {
@@ -53,21 +53,6 @@ struct ProductFormView: View {
                     Button("Сохранить", action: save)
                         .disabled(!canSave)
                 }
-            }
-        }
-    }
-
-    private func numberRow(_ title: String, value: Binding<Double?>, unit: String, placeholder: String = "0") -> some View {
-        LabeledContent(title) {
-            HStack(spacing: 4) {
-                TextField(placeholder, value: value, format: .number)
-                    .accessibilityIdentifier(title)
-                    .keyboardType(.decimalPad)
-                    .multilineTextAlignment(.trailing)
-                    .monospacedDigit()
-                Text(unit)
-                    .foregroundStyle(.secondary)
-                    .frame(minWidth: 32, alignment: .leading)
             }
         }
     }
