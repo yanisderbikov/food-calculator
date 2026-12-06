@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 
 /// Шит «Что съел»: выбрать рецепт и сколько — в порциях (по умолчанию) или в граммах.
-/// 1 порция = весь рецепт.
+/// 1 порция = весь рецепт. Отсюда же можно создать новый рецепт или продукт.
 struct AddMealView: View {
     let day: Date
 
@@ -15,6 +15,9 @@ struct AddMealView: View {
     @State private var portions: Double = 1
     @State private var grams: Double?
     @State private var isCreatingRecipe = false
+    @State private var isCreatingProduct = false
+    @State private var search = ""
+    @State private var isSearchPresented = false
 
     enum AmountUnit: String, CaseIterable, Identifiable {
         case portions = "Порции"
@@ -33,11 +36,18 @@ struct AddMealView: View {
                     } actions: {
                         Button("Создать рецепт") { isCreatingRecipe = true }
                             .buttonStyle(.borderedProminent)
+                        Button("Создать продукт") { isCreatingProduct = true }
                     }
                 } else {
                     form
                 }
             }
+            .searchable(
+                text: $search,
+                isPresented: $isSearchPresented,
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Рецепт или продукт в составе"
+            )
             .navigationTitle("Что съел")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -53,6 +63,9 @@ struct AddMealView: View {
                 // Новый рецепт сразу выбирается для записи.
                 RecipeEditorView(recipe: nil) { recipe = $0 }
             }
+            .sheet(isPresented: $isCreatingProduct) {
+                ProductFormView(product: nil)
+            }
         }
     }
 
@@ -67,8 +80,12 @@ struct AddMealView: View {
             }
 
             Section("Рецепт") {
+                if !recipes.contains(where: { $0.matches(search: trimmedSearch) }) {
+                    Text("Ничего не нашлось по «\(trimmedSearch)».")
+                        .foregroundStyle(.secondary)
+                }
                 Picker("Рецепт", selection: $recipe) {
-                    ForEach(recipes) { recipe in
+                    ForEach(filteredRecipes) { recipe in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(recipe.name)
                             Text("1 порция · \(recipe.totalGrams.formattedAmount) г · \(recipe.totalNutrition.kcal.formattedKcal) ккал")
@@ -80,6 +97,16 @@ struct AddMealView: View {
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
+                .onChange(of: recipe) {
+                    // Выбрали рецепт из результатов — закрываем поиск, чтобы были видны количество и итог.
+                    isSearchPresented = false
+                    search = ""
+                }
+            }
+
+            Section {
+                Button("Новый рецепт", systemImage: "book.closed") { isCreatingRecipe = true }
+                Button("Новый продукт", systemImage: "carrot") { isCreatingProduct = true }
             }
         }
         .animation(.default, value: recipe)
@@ -130,6 +157,15 @@ struct AddMealView: View {
         } footer: {
             Text("1 порция — весь рецепт (\(recipe.totalGrams.formattedAmount) г).")
         }
+    }
+
+    private var trimmedSearch: String {
+        search.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Выбранный рецепт остаётся в списке, даже если не подходит под запрос, — у пикера всегда есть его тег.
+    private var filteredRecipes: [Recipe] {
+        recipes.filter { $0 == recipe || $0.matches(search: trimmedSearch) }
     }
 
     private var amount: MealAmount {

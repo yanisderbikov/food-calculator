@@ -9,10 +9,11 @@ struct ProductsListView: View {
     @State private var editing: Product?
     @State private var isCreating = false
     @State private var blockedDeletion: Product?
+    @State private var search = ""
 
     var body: some View {
         List {
-            ForEach(products) { product in
+            ForEach(filtered) { product in
                 Button {
                     editing = product
                 } label: {
@@ -31,8 +32,11 @@ struct ProductsListView: View {
                     systemImage: "carrot",
                     description: Text("Добавь продукт и укажи его БЖУ на 100 г.")
                 )
+            } else if filtered.isEmpty {
+                ContentUnavailableView.search(text: trimmedSearch)
             }
         }
+        .searchable(text: $search, prompt: "Поиск продукта")
         .navigationTitle("Продукты")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -40,7 +44,7 @@ struct ProductsListView: View {
             }
         }
         .sheet(isPresented: $isCreating) {
-            ProductFormView(product: nil)
+            ProductFormView(product: nil, initialName: trimmedSearch)
         }
         .sheet(item: $editing) { product in
             ProductFormView(product: product)
@@ -54,6 +58,14 @@ struct ProductsListView: View {
         } message: { product in
             Text("Сначала убери «\(product.name)» из рецептов: \(recipeNames(for: product)).")
         }
+    }
+
+    private var trimmedSearch: String {
+        search.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var filtered: [Product] {
+        products.filter { $0.matches(search: trimmedSearch) }
     }
 
     private func delete(_ product: Product) {
