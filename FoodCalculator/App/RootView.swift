@@ -49,7 +49,7 @@ struct RootView: View {
     }
 }
 
-/// Нижняя панель: капсула с вкладками и круглая «+» рядом, вся группа по центру.
+/// Нижняя панель во всю ширину: капсула с вкладками растягивается, круглая «+» — справа.
 private struct BottomBar: View {
     @Binding var selection: AppTab
     let onQuickAdd: () -> Void
@@ -79,7 +79,7 @@ private struct BottomBar: View {
                 .accessibilityLabel("Быстро добавить")
             }
         }
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
         .padding(.bottom, 4)
     }
 
@@ -96,7 +96,8 @@ private struct BottomBar: View {
                     .font(.caption2.weight(.medium))
             }
             .foregroundStyle(isSelected ? Color.accentColor : .primary)
-            .frame(width: 80, height: 52)
+            .frame(maxWidth: .infinity)
+            .frame(height: 52)
             .background {
                 if isSelected {
                     Capsule()
