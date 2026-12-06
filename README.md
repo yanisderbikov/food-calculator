@@ -80,12 +80,26 @@ FoodCalculator/
     Diary/        вкладка «Дневник»
     Recipes/      вкладка «Рецепты», редактор рецепта
     Products/     справочник и форма продукта
-FoodCalculatorTests/
+  Shared/         общие UI-компоненты
+FoodCalculatorTests/     unit-тесты (Swift Testing): расчёты и миграции
+FoodCalculatorUITests/   UI-тесты (XCTest): свайп-удаление, проход по экранам + скриншоты
 ```
+
+Во всех списках (приёмы пищи, рецепты, продукты) удаление — свайпом влево.
+Продукт, который используется в рецептах, удалить нельзя: приложение покажет, в каких рецептах он есть.
 
 ## Сборка
 
 Открыть `FoodCalculator.xcodeproj` в Xcode 16+ и запустить на симуляторе iPhone.
+
+Тесты из терминала:
+
+```bash
+xcodebuild -project FoodCalculator.xcodeproj -scheme FoodCalculator \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' test
+```
+
+Debug-аргументы запуска: `-seedSampleData` — демо-данные, `-inMemoryStore` — чистая БД в памяти.
 
 ## Дальше (не в v1)
 
