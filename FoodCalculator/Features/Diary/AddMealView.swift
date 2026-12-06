@@ -14,6 +14,7 @@ struct AddMealView: View {
     @State private var unit: AmountUnit = .portions
     @State private var portions: Double = 1
     @State private var grams: Double?
+    @State private var isCreatingRecipe = false
 
     enum AmountUnit: String, CaseIterable, Identifiable {
         case portions = "Порции"
@@ -25,11 +26,14 @@ struct AddMealView: View {
         NavigationStack {
             Group {
                 if recipes.isEmpty {
-                    ContentUnavailableView(
-                        "Нет рецептов",
-                        systemImage: "book.closed",
-                        description: Text("Сначала создай рецепт во вкладке «Рецепты».")
-                    )
+                    ContentUnavailableView {
+                        Label("Нет рецептов", systemImage: "book.closed")
+                    } description: {
+                        Text("Собери рецепт из продуктов — и сразу запиши, сколько съел.")
+                    } actions: {
+                        Button("Создать рецепт") { isCreatingRecipe = true }
+                            .buttonStyle(.borderedProminent)
+                    }
                 } else {
                     form
                 }
@@ -44,6 +48,10 @@ struct AddMealView: View {
                     Button("Добавить", action: save)
                         .disabled(!canSave)
                 }
+            }
+            .sheet(isPresented: $isCreatingRecipe) {
+                // Новый рецепт сразу выбирается для записи.
+                RecipeEditorView(recipe: nil) { recipe = $0 }
             }
         }
     }

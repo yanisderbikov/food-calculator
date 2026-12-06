@@ -5,6 +5,7 @@ import SwiftUI
 /// в БД пишет только по «Сохранить» — «Отмена» ничего не меняет.
 struct RecipeEditorView: View {
     let recipe: Recipe?
+    var onSave: (Recipe) -> Void = { _ in }
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -13,8 +14,9 @@ struct RecipeEditorView: View {
     @State private var items: [DraftIngredient]
     @State private var isPickingProduct = false
 
-    init(recipe: Recipe?) {
+    init(recipe: Recipe?, onSave: @escaping (Recipe) -> Void = { _ in }) {
         self.recipe = recipe
+        self.onSave = onSave
         _name = State(initialValue: recipe?.name ?? "")
         _items = State(initialValue: recipe?.sortedIngredients.compactMap(DraftIngredient.init) ?? [])
     }
@@ -97,6 +99,7 @@ struct RecipeEditorView: View {
         target.ingredients = items.enumerated().map { index, item in
             RecipeIngredient(product: item.product, grams: item.grams, position: index)
         }
+        onSave(target)
         dismiss()
     }
 }
