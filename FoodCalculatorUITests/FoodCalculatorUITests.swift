@@ -28,7 +28,7 @@ final class FoodCalculatorUITests: XCTestCase {
     }
 
     func testSwipeToDeleteRecipe() {
-        app.tabBars.buttons["Рецепты"].tap()
+        app.buttons["Рецепты"].tap()
         let recipe = app.staticTexts["Овсянка с бананом"]
         XCTAssertTrue(recipe.waitForExistence(timeout: 5))
 
@@ -63,7 +63,7 @@ final class FoodCalculatorUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "Обед: рис с курицей").count, 2)
 
         // Прогресс.
-        app.tabBars.buttons["Прогресс"].tap()
+        app.buttons["Прогресс"].tap()
         XCTAssertTrue(app.buttons["Изменить цель"].waitForExistence(timeout: 3))
         snapshot("05-progress")
         app.swipeUp()
@@ -79,7 +79,7 @@ final class FoodCalculatorUITests: XCTestCase {
         app.navigationBars["Цель"].buttons["Отмена"].tap()
 
         // Рецепты.
-        app.tabBars.buttons["Рецепты"].tap()
+        app.buttons["Рецепты"].tap()
         XCTAssertTrue(app.staticTexts["Мои рецепты"].waitForExistence(timeout: 3) || app.staticTexts["МОИ РЕЦЕПТЫ"].exists)
         snapshot("08-recipes")
 
@@ -107,12 +107,12 @@ final class FoodCalculatorUITests: XCTestCase {
     }
 
     func testRemovingGoalShowsSetGoalButton() {
-        app.tabBars.buttons["Прогресс"].tap()
+        app.buttons["Прогресс"].tap()
         app.buttons["Изменить цель"].tap()
         app.buttons["Убрать цель"].tap()
         XCTAssertTrue(app.buttons["Задать цель на день"].waitForExistence(timeout: 3))
 
-        app.tabBars.buttons["Дневник"].tap()
+        app.buttons["Дневник"].tap()
         XCTAssertTrue(app.buttons["Задать цель на день"].waitForExistence(timeout: 3))
     }
 
