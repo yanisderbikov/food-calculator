@@ -7,15 +7,19 @@ struct RecipesView: View {
     @Query(sort: \Recipe.name) private var recipes: [Recipe]
 
     @State private var editorTarget: RecipeEditorTarget?
+    @State private var isCreatingProduct = false
+    @State private var search = ""
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    NavigationLink {
-                        ProductsListView()
-                    } label: {
-                        Label("Продукты", systemImage: "carrot")
+                if trimmedSearch.isEmpty {
+                    Section {
+                        NavigationLink {
+                            ProductsListView()
+                        } label: {
+                            Label("Продукты", systemImage: "carrot")
+                        }
                     }
                 }
 
@@ -23,8 +27,11 @@ struct RecipesView: View {
                     if recipes.isEmpty {
                         Text("Нажми «+», чтобы собрать первый рецепт из продуктов.")
                             .foregroundStyle(.secondary)
+                    } else if filtered.isEmpty {
+                        Text("Ничего не нашлось по «\(trimmedSearch)».")
+                            .foregroundStyle(.secondary)
                     } else {
-                        ForEach(recipes) { recipe in
+                        ForEach(filtered) { recipe in
                             Button {
                                 editorTarget = .existing(recipe)
                             } label: {
@@ -38,18 +45,32 @@ struct RecipesView: View {
                     }
                 }
             }
+            .searchable(text: $search, prompt: "Рецепт или продукт в составе")
             .navigationTitle("Рецепты")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Новый рецепт", systemImage: "plus") { editorTarget = .new }
+                    Menu("Создать", systemImage: "plus") {
+                        Button("Новый рецепт", systemImage: "book.closed") { editorTarget = .new }
+                        Button("Новый продукт", systemImage: "carrot") { isCreatingProduct = true }
+                    }
                 }
             }
             .sheet(item: $editorTarget) { target in
                 RecipeEditorView(recipe: target.recipe)
             }
+            .sheet(isPresented: $isCreatingProduct) {
+                ProductFormView(product: nil)
+            }
         }
     }
 
+    private var trimmedSearch: String {
+        search.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var filtered: [Recipe] {
+        recipes.filter { $0.matches(search: trimmedSearch) }
+    }
 }
 
 enum RecipeEditorTarget: Identifiable {

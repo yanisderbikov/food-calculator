@@ -66,8 +66,7 @@ struct ProductPickerView: View {
     }
 
     private var filtered: [Product] {
-        guard !trimmedSearch.isEmpty else { return products }
-        return products.filter { $0.name.localizedStandardContains(trimmedSearch) }
+        products.filter { $0.matches(search: trimmedSearch) }
     }
 
     private var hasExactMatch: Bool {

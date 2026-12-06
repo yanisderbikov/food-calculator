@@ -8,6 +8,11 @@ extension Product {
     func nutrition(grams: Double) -> Nutrition {
         nutritionPer100g.scaled(by: grams / 100)
     }
+
+    /// Поиск по названию; пустой запрос подходит всем.
+    func matches(search query: String) -> Bool {
+        query.isEmpty || name.localizedStandardContains(query)
+    }
 }
 
 extension RecipeIngredient {
@@ -19,6 +24,13 @@ extension RecipeIngredient {
 extension Recipe {
     var sortedIngredients: [RecipeIngredient] {
         ingredients.sorted { $0.position < $1.position }
+    }
+
+    /// Поиск по названию рецепта и по продуктам в составе; пустой запрос подходит всем.
+    func matches(search query: String) -> Bool {
+        query.isEmpty
+            || name.localizedStandardContains(query)
+            || ingredients.contains { $0.product?.name.localizedStandardContains(query) == true }
     }
 
     /// Вес рецепта = сумма граммов ингредиентов.

@@ -330,7 +330,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "БЖУ";
+				INFOPLIST_KEY_CFBundleDisplayName = "Food Calc";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы сфотографировать этикетку и заполнить БЖУ продукта.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -367,7 +367,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = "БЖУ";
+				INFOPLIST_KEY_CFBundleDisplayName = "Food Calc";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы сфотографировать этикетку и заполнить БЖУ продукта.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
