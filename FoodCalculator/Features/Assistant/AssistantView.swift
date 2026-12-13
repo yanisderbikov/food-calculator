@@ -198,7 +198,8 @@ struct AssistantView: View {
             }
         }
         .padding(.top, 8)
-        .padding(.bottom, 6)
+        // Нижняя панель вкладок лежит поверх экрана — поднимаем кнопки над ней.
+        .padding(.bottom, BottomBar.reservedHeight)
         .frame(maxWidth: .infinity)
         .background(.bar)
         .animation(.default, value: model.recorder.state)

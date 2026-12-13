@@ -55,7 +55,11 @@ struct RootView: View {
 }
 
 /// Нижняя панель во всю ширину: капсула с вкладками растягивается, круглая «+» — справа.
-private struct BottomBar: View {
+struct BottomBar: View {
+    /// Сколько панель занимает над нижней безопасной зоной: 52 кнопка + 2·4 отступ капсулы + 4 снизу
+    /// и небольшой зазор. Экраны со своими кнопками внизу поднимают их на эту высоту.
+    static let reservedHeight: CGFloat = 72
+
     @Binding var selection: AppTab
     let onQuickAdd: () -> Void
 
