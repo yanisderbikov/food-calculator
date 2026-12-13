@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// Настройки ассистента: офлайн-модель Whisper, озвучка ответов, что умеет этот iPhone.
+/// Настройки ассистента: офлайн-модель Whisper и что умеет этот iPhone.
 struct AssistantSettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var whisper = WhisperModelStore.shared
     @State private var variant: WhisperModelStore.Variant = WhisperModelStore.shared.variant
-    @State private var speakAnswers = Speaker.shared.isEnabled
 
     var body: some View {
         NavigationStack {
@@ -16,11 +15,6 @@ struct AssistantSettingsView: View {
                     Text("Распознавание речи")
                 } footer: {
                     Text("По умолчанию работает распознавание Apple. Модель Whisper (WhisperKit, open source) точнее понимает названия еды. Скачивается бесплатно один раз и дальше работает на iPhone без интернета.")
-                }
-
-                Section {
-                    Toggle("Озвучивать ответы", isOn: $speakAnswers)
-                        .onChange(of: speakAnswers) { _, value in Speaker.shared.isEnabled = value }
                 }
 
                 Section("Что работает на этом iPhone") {

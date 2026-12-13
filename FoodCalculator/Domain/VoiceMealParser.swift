@@ -40,6 +40,8 @@ enum VoiceMealParser {
         phrase.lowercased()
             .replacingOccurrences(of: "ё", with: "е")
             .replacingOccurrences(of: #"(\d),(\d)"#, with: "$1.$2", options: .regularExpression)
+            // «100 гр. овсянки»: точка после сокращения — не конец фразы.
+            .replacingOccurrences(of: #"(?<=[\s\d])(г|гр|кг|мл|л|шт|g|gr|kg|ml)\."#, with: "$1", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     }
 
@@ -56,7 +58,8 @@ enum VoiceMealParser {
 
     /// «гречка с курицей, два яйца и банан» → ["гречка", "курицей", "два яйца", "банан"].
     static func splitItems(_ text: String) -> [String] {
-        let separators = #"\s*(?:,|;|\.|\s+и\s+|\s+а\s+также\s+|\s+плюс\s+|\s+с\s+|\s+со\s+|\s+еще\s+)\s*"#
+        // Точка делит позиции, но не внутри числа «1.5».
+        let separators = #"\s*(?:,|;|(?<!\d)\.|\.(?!\d)|\s+и\s+|\s+а\s+также\s+|\s+плюс\s+|\s+с\s+|\s+со\s+|\s+еще\s+)\s*"#
         return text
             .replacingOccurrences(of: separators, with: "|", options: .regularExpression)
             .split(separator: "|")
@@ -86,7 +89,7 @@ enum VoiceMealParser {
     /// Бытовые меры в граммах.
     private static let householdUnits: [(stem: String, grams: Double)] = [
         ("стакан", 250), ("кружк", 300), ("чашк", 200), ("тарелк", 300), ("миск", 300),
-        ("столов", 15), ("чайн", 5), ("ложк", 15), ("кусоч", 30), ("кусок", 50), ("ломтик", 20),
+        ("столов", 15), ("чайн", 5), ("ложк", 15), ("кусоч", 30), ("кусок", 50), ("куск", 50), ("ломтик", 20),
         ("горст", 30), ("бутылк", 500), ("банк", 330),
     ]
 
@@ -138,14 +141,43 @@ enum VoiceMealParser {
 
         let name = nameWords.joined(separator: " ")
         guard !name.isEmpty, name.contains(where: \.isLetter) else { return nil }
+        // «100 овсянки» без единиц — это граммы, а не 100 штук: столько штук не едят.
+        if grams == nil, household == nil, let count = number, count >= PortionSanity.maxPieces {
+            return ParsedFoodItem(name: name, grams: count, count: nil)
+        }
         return ParsedFoodItem(name: name, grams: grams ?? household, count: number)
     }
 
-    private static func unitInGrams(_ word: String) -> Double? {
-        switch word {
-        case "г", "гр", "грамм", "граммов", "грамма", "граммах", "мл", "миллилитров", "миллилитра": 1
-        case "кг", "килограмм", "килограмма", "кило", "л", "литр", "литра", "литров": 1000
-        default: nil
+    /// Граммов в единице: «г», «гр», «грам», «грамм», «граммов», «кг», «мл», «литра», «g»…
+    /// Распознавание речи пишет их по-разному, поэтому сравниваем по шаблону, а не списком.
+    static func unitInGrams(_ word: String) -> Double? {
+        let w = word.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        if w.wholeMatch(of: /(г|гр|грам+(а|ов|ах|ы)?|g|gr|grams?|мл|миллилитр(а|ов)?|ml)/) != nil { return 1 }
+        if w.wholeMatch(of: /(кг|кило|килограм+(а|ов)?|kg|л|литр(а|ов)?|l)/) != nil { return 1000 }
+        return nil
+    }
+}
+
+/// Защита от неадекватных порций: «100 штук овсянки», «25 кг», «0 г».
+enum PortionSanity {
+    /// Больше стольких «штук» не бывает — это наверняка граммы.
+    static let maxPieces: Double = 20
+    /// Самая большая разумная порция одной позиции (2 л напитка, большой казан плова — уже перебор).
+    static let maxGrams: Double = 2000
+    static let defaultGrams: Double = 100
+
+    /// Итоговые граммы позиции: названные граммы, иначе штуки × вес штуки, иначе обычная порция.
+    /// Результат всегда в пределах 1…`maxGrams`.
+    static func grams(for item: ParsedFoodItem, pieceGrams: Double?, maxGrams: Double = maxGrams) -> Double {
+        let raw: Double
+        if let grams = item.grams {
+            raw = grams
+        } else if let count = item.count {
+            raw = count >= maxPieces ? count : count * (pieceGrams ?? defaultGrams)
+        } else {
+            raw = pieceGrams ?? defaultGrams
         }
+        guard raw.isFinite, raw > 0 else { return pieceGrams ?? defaultGrams }
+        return min(raw, max(maxGrams, pieceGrams ?? 0)).rounded()
     }
 }

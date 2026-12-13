@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Карточка распознанного приёма пищи: позиции с весом, БЖУ, степенью обработки и оценкой.
-/// Вес меняется кнопками ±, тап по позиции — подробности и правка.
+/// Вес меняется кнопками ±, тап по позиции — подробности и правка, долгое нажатие — убрать.
+/// После записи карточку можно так же править и удалять — изменения сразу уходят в дневник.
 struct DraftCard: View {
     let draft: AssistantModel.Draft
     var onChange: ([FoodCandidate]) -> Void
@@ -36,9 +37,15 @@ struct DraftCard: View {
             }
 
             if draft.isSaved {
-                Label("Записано в дневник", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                    .font(.subheadline.weight(.medium))
+                HStack {
+                    Label("Записано в дневник", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.subheadline.weight(.medium))
+                    Spacer()
+                    Button("Удалить", systemImage: "trash", role: .destructive, action: onDiscard)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                }
             } else {
                 HStack {
                     Button("Убрать", role: .destructive, action: onDiscard)
@@ -57,7 +64,10 @@ struct DraftCard: View {
             set: { editingIndex = $0?.value }
         )) { editing in
             NavigationStack {
-                FoodDetailView(candidate: itemBinding(editing.value), onSaveToProducts: onSaveToProducts)
+                FoodDetailView(candidate: itemBinding(editing.value), onSaveToProducts: onSaveToProducts) {
+                    editingIndex = nil
+                    remove(at: editing.value)
+                }
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button("Готово") { editingIndex = nil }
@@ -91,21 +101,27 @@ struct DraftCard: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .disabled(draft.isSaved)
 
-            if !draft.isSaved {
-                HStack(spacing: 4) {
-                    stepButton("minus", delta: -step(item), index: index)
-                    Text("\(item.grams.formattedAmount) г")
-                        .font(.footnote.weight(.medium))
-                        .monospacedDigit()
-                        .frame(minWidth: 52)
-                    stepButton("plus", delta: step(item), index: index)
-                }
-            } else {
-                Text("\(item.grams.formattedAmount) г").font(.footnote).monospacedDigit()
+            HStack(spacing: 4) {
+                stepButton("minus", delta: -step(item), index: index)
+                Text("\(item.grams.formattedAmount) г")
+                    .font(.footnote.weight(.medium))
+                    .monospacedDigit()
+                    .frame(minWidth: 52)
+                stepButton("plus", delta: step(item), index: index)
             }
         }
+        .contextMenu {
+            Button("Изменить", systemImage: "pencil") { editingIndex = index }
+            Button("Убрать", systemImage: "trash", role: .destructive) { remove(at: index) }
+        }
+    }
+
+    private func remove(at index: Int) {
+        var items = draft.items
+        guard items.indices.contains(index) else { return }
+        items.remove(at: index)
+        onChange(items)
     }
 
     private func step(_ item: FoodCandidate) -> Double {
@@ -115,7 +131,8 @@ struct DraftCard: View {
     private func stepButton(_ symbol: String, delta: Double, index: Int) -> some View {
         Button {
             var items = draft.items
-            items[index].grams = max(0, items[index].grams + delta)
+            // Меньше шага не опускаемся: чтобы убрать позицию — долгое нажатие → «Убрать».
+            items[index].grams = max(step(items[index]), items[index].grams + delta)
             onChange(items)
         } label: {
             Image(systemName: symbol)

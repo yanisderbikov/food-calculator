@@ -1,4 +1,3 @@
-import PhotosUI
 import SwiftData
 import SwiftUI
 
@@ -10,7 +9,6 @@ struct AssistantView: View {
     @State private var model = AssistantModel()
     @State private var isCameraPresented = false
     @State private var isSettingsPresented = false
-    @State private var photoItem: PhotosPickerItem?
     @State private var typedPhrase = ""
     @State private var isTyping = false
     @FocusState private var typingFocused: Bool
@@ -58,15 +56,8 @@ struct AssistantView: View {
             .sheet(isPresented: $isSettingsPresented) {
                 AssistantSettingsView()
             }
-            .onChange(of: photoItem) { _, item in
-                guard let item else { return }
-                Task {
-                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                        await model.handle(photo: image)
-                    }
-                    photoItem = nil
-                }
-            }
+            // Модель речи скачивается системой один раз — делаем это заранее, а не на первой фразе.
+            .task { await model.recorder.prepare() }
         }
     }
 
@@ -121,9 +112,9 @@ struct AssistantView: View {
         case let .draft(draft):
             DraftCard(
                 draft: draft,
-                onChange: { model.update(draftID: draft.id, items: $0) },
+                onChange: { model.update(draftID: draft.id, items: $0, context: context) },
                 onSave: { model.save(draftID: draft.id, context: context) },
-                onDiscard: { withAnimation { model.discard(draftID: draft.id) } },
+                onDiscard: { withAnimation { model.discard(draftID: draft.id, context: context) } },
                 onSaveToProducts: { model.saveToMyProducts($0, context: context) }
             )
         }
@@ -132,80 +123,135 @@ struct AssistantView: View {
     // MARK: - Управление
 
     private var controls: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 12) {
             if model.recorder.state != .idle {
-                Text(model.recorder.transcript.isEmpty ? "Слушаю…" : model.recorder.transcript)
+                Text(transcriptPlaceholder)
                     .font(.callout)
                     .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.horizontal)
-                    .transition(.opacity)
+                    .lineLimit(3)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                    .padding(.horizontal, 24)
+                    .transition(.opacity.combined(with: .scale(scale: 0.95)))
             }
 
             if isTyping {
-                HStack {
-                    TextField("Например: 150 г творога и банан", text: $typedPhrase)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($typingFocused)
-                        .submitLabel(.send)
-                        .onSubmit(sendTyped)
-                    Button("Отправить", systemImage: "arrow.up.circle.fill", action: sendTyped)
-                        .labelStyle(.iconOnly)
-                        .font(.title2)
-                        .disabled(typedPhrase.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                .padding(.horizontal)
-            }
-
-            HStack(spacing: 28) {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    Image(systemName: "photo.on.rectangle")
-                        .font(.title2)
-                        .frame(width: 52, height: 52)
-                        .background(.background.secondary, in: Circle())
-                }
-                .accessibilityLabel("Выбрать фото")
-
-                Button {
-                    Task { await model.toggleListening(context: context) }
-                } label: {
-                    MicButtonLabel(state: model.recorder.state, level: model.recorder.level)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(model.recorder.state == .listening ? "Остановить запись" : "Сказать, что съел")
-
-                Button {
-                    isCameraPresented = true
-                } label: {
-                    Image(systemName: "camera.viewfinder")
-                        .font(.title2)
-                        .frame(width: 52, height: 52)
-                        .background(.background.secondary, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Снять еду или штрихкод")
-            }
-            .overlay(alignment: .trailing) {
-                Button {
-                    withAnimation { isTyping.toggle() }
-                    typingFocused = isTyping
-                } label: {
-                    Image(systemName: isTyping ? "keyboard.chevron.compact.down" : "keyboard")
-                        .foregroundStyle(.secondary)
-                }
-                .accessibilityLabel("Ввести текстом")
-                .offset(x: 56)
+                typingBar
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else {
+                voiceBar
+                    .transition(.opacity)
             }
         }
-        .padding(.top, 8)
+        .padding(.top, 12)
         // Нижняя панель вкладок лежит поверх экрана — поднимаем кнопки над ней.
         .padding(.bottom, BottomBar.reservedHeight)
         .frame(maxWidth: .infinity)
-        .background(.bar)
-        .animation(.default, value: model.recorder.state)
+        .background {
+            // Мягкий переход от ленты к кнопкам вместо серой плашки.
+            LinearGradient(
+                stops: [
+                    .init(color: Color(.systemBackground).opacity(0), location: 0),
+                    .init(color: Color(.systemBackground), location: 0.35),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+        }
+        .animation(.snappy, value: model.recorder.state)
+        .animation(.snappy, value: isTyping)
+    }
+
+    /// Клавиатура · микрофон · камера — симметрично вокруг большой кнопки.
+    private var voiceBar: some View {
+        HStack(spacing: 36) {
+            circleButton("keyboard", label: "Ввести текстом") {
+                isTyping = true
+                typingFocused = true
+            }
+
+            Button {
+                Task { await model.toggleListening(context: context) }
+            } label: {
+                MicButtonLabel(state: model.recorder.state, level: model.recorder.level)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.recorder.state == .listening ? "Остановить запись" : "Сказать, что съел")
+
+            circleButton("camera.viewfinder", label: "Снять еду или штрихкод") {
+                isCameraPresented = true
+            }
+        }
+    }
+
+    /// Поле ввода в виде капсулы, как в Сообщениях: слева — вернуться к голосу, справа — отправить.
+    private var typingBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                typingFocused = false
+                isTyping = false
+            } label: {
+                Image(systemName: "mic.fill")
+                    .font(.body.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.background.secondary, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Говорить голосом")
+
+            HStack(spacing: 6) {
+                TextField("150 г творога и банан", text: $typedPhrase, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($typingFocused)
+                    .submitLabel(.send)
+                    .onSubmit(sendTyped)
+                Button(action: sendTyped) {
+                    Image(systemName: "arrow.up.circle.fill")
+                        .font(.system(size: 30))
+                        .symbolRenderingMode(.hierarchical)
+                }
+                .disabled(trimmedTyped.isEmpty)
+                .accessibilityLabel("Отправить")
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 6)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 22))
+        }
+        .padding(.horizontal, 16)
+    }
+
+    private func circleButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.title3.weight(.medium))
+                .foregroundStyle(.primary)
+                .frame(width: 56, height: 56)
+                .background(.background.secondary, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private var trimmedTyped: String {
+        typedPhrase.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var transcriptPlaceholder: String {
+        let recorder = model.recorder
+        if !recorder.transcript.isEmpty { return recorder.transcript }
+        return switch recorder.state {
+        case .preparing: "Готовлю распознавание…"
+        case .finishing: "Дослушиваю…"
+        default: "Слушаю…"
+        }
     }
 
     private func sendTyped() {
+        guard !trimmedTyped.isEmpty else { return }
         let phrase = typedPhrase
         typedPhrase = ""
         Task { await model.handle(phrase: phrase, context: context) }
@@ -224,7 +270,7 @@ private struct MicButtonLabel: View {
                 .frame(width: 76, height: 76)
                 .scaleEffect(state == .listening ? 1 + level * 0.25 : 1)
                 .animation(.easeOut(duration: 0.1), value: level)
-            if state == .finishing {
+            if state == .finishing || state == .preparing {
                 ProgressView().tint(.white)
             } else {
                 Image(systemName: state == .listening ? "stop.fill" : "mic.fill")

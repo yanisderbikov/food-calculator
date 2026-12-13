@@ -18,7 +18,7 @@ final class WhisperModelStore {
 
         var title: String {
             switch self {
-            case .base: "Базовая · ~140 МБ"
+            case .base: "Быстрая · ~140 МБ, хуже по-русски"
             case .small: "Точная · ~480 МБ"
             }
         }
@@ -39,7 +39,7 @@ final class WhisperModelStore {
     private let variantKey = "whisperModelVariant"
 
     var variant: Variant {
-        UserDefaults.standard.string(forKey: variantKey).flatMap(Variant.init(rawValue:)) ?? .base
+        UserDefaults.standard.string(forKey: variantKey).flatMap(Variant.init(rawValue:)) ?? .small
     }
 
     var isReady: Bool { state == .ready }

@@ -10,7 +10,7 @@ struct FoodResolver {
     func resolve(_ item: ParsedFoodItem) async -> FoodCandidate {
         if let recipe = bestMatch(item.name, in: recipes, name: \.name), recipe.totalGrams > 0 {
             let total = recipe.totalGrams
-            let grams = item.grams ?? (item.count ?? 1) * total
+            let grams = PortionSanity.grams(for: item, pieceGrams: total, maxGrams: max(PortionSanity.maxGrams, total * 3))
             return FoodCandidate(
                 name: recipe.name,
                 per100g: recipe.totalNutrition.scaled(by: 100 / total),
@@ -61,8 +61,7 @@ struct FoodResolver {
     }
 
     private func grams(for item: ParsedFoodItem, pieceGrams: Double?) -> Double {
-        if let grams = item.grams { return grams }
-        return (item.count ?? 1) * (pieceGrams ?? 100)
+        PortionSanity.grams(for: item, pieceGrams: pieceGrams)
     }
 
     /// Полное совпадение, потом «название содержит запрос», потом наоборот.
