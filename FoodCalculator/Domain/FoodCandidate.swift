@@ -46,6 +46,15 @@ struct FoodCandidate: Identifiable, Equatable {
     var source: Source
     /// Для `myRecipe` — имя рецепта, по которому потом найдём объект в БД.
     var recipeName: String?
+    /// Как это прозвучало во фразе: «клюквы». Показываем, если нашли не уверенно.
+    var heardAs: String?
+    /// Насколько уверены, что нашли то, что сказано: 1 — точно, меньше — проверь.
+    var confidence: Double = 1
+
+    /// Не нашли продукт или нашли неуверенно — карточка просит проверить.
+    var needsReview: Bool {
+        confidence < 0.8 || per100g.kcal <= 0 && per100g.protein + per100g.fat + per100g.carbs <= 0
+    }
 
     var nutrition: Nutrition {
         per100g.scaled(by: grams / 100)

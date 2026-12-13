@@ -6,6 +6,7 @@ import SwiftUI
 struct FoodDetailView: View {
     @Binding var candidate: FoodCandidate
     var onSaveToProducts: ((FoodCandidate) -> Void)?
+    var onRemove: (() -> Void)?
 
     @State private var savedToProducts = false
 
@@ -91,6 +92,12 @@ struct FoodDetailView: View {
                         savedToProducts = true
                     }
                     .disabled(savedToProducts)
+                }
+            }
+
+            if let onRemove {
+                Section {
+                    Button("Убрать из приёма пищи", systemImage: "trash", role: .destructive, action: onRemove)
                 }
             }
         }

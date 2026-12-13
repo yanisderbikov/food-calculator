@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 import VisionKit
 
@@ -10,6 +11,7 @@ struct FoodCameraView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var captureRequest = 0
+    @State private var photoItem: PhotosPickerItem?
 
     var body: some View {
         if LiveScannerView.isAvailable {
@@ -44,10 +46,23 @@ struct FoodCameraView: View {
                         }
                         .accessibilityLabel("Снять фото")
                         Spacer()
-                        Color.clear.frame(width: 80, height: 1)
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            Label("Галерея", systemImage: "photo.on.rectangle")
+                        }
+                        .buttonStyle(.bordered)
                     }
                 }
                 .padding()
+            }
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        onPhoto(image)
+                        dismiss()
+                    }
+                    photoItem = nil
+                }
             }
         } else {
             SystemCameraView { image in

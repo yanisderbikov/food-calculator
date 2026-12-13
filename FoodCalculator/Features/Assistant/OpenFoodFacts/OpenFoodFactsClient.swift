@@ -46,7 +46,44 @@ struct OpenFoodFactsClient {
         return candidate
     }
 
+    /// Поиск по названию — для еды, которой нет ни в своём справочнике, ни во встроенном.
+    /// Возвращает самый «простой» найденный продукт с заполненной калорийностью.
+    func search(name: String) async throws -> FoodCandidate {
+        var components = URLComponents(string: "https://world.openfoodfacts.org/cgi/search.pl")!
+        components.queryItems = [
+            URLQueryItem(name: "search_terms", value: name),
+            URLQueryItem(name: "search_simple", value: "1"),
+            URLQueryItem(name: "action", value: "process"),
+            URLQueryItem(name: "json", value: "1"),
+            URLQueryItem(name: "page_size", value: "10"),
+            URLQueryItem(name: "lc", value: "ru"),
+            URLQueryItem(name: "fields", value: Self.fields + ",code"),
+        ]
+        guard let url = components.url else { throw LookupError.notFound }
+        var request = URLRequest(url: url, timeoutInterval: 8)
+        request.setValue("FoodCalc-iOS/1.0", forHTTPHeaderField: "User-Agent")
+
+        let data: Data
+        do {
+            (data, _) = try await session.data(for: request)
+        } catch {
+            throw LookupError.network
+        }
+        let response = try JSONDecoder().decode(SearchResponse.self, from: data)
+        let candidates = (response.products ?? []).compactMap { $0.candidate(barcode: $0.code ?? "") }
+            .filter { $0.per100g.kcal > 0 }
+        // Короткое название — обычно сам продукт, а не «батончик со вкусом …».
+        guard var best = candidates.min(by: { $0.name.count < $1.name.count }) else { throw LookupError.notFound }
+        best.barcode = nil
+        best.grams = 100
+        return best
+    }
+
     // MARK: - JSON
+
+    struct SearchResponse: Decodable {
+        var products: [Product]?
+    }
 
     struct Response: Decodable {
         var status: Int?
@@ -54,6 +91,7 @@ struct OpenFoodFactsClient {
     }
 
     struct Product: Decodable {
+        var code: String?
         var product_name: String?
         var product_name_ru: String?
         var generic_name_ru: String?

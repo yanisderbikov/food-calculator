@@ -12,6 +12,8 @@ final class AssistantModel {
         var items: [FoodCandidate]
         var method: InputMethod
         var isSaved = false
+        /// Записи дневника по id позиции — чтобы править и удалять уже записанное прямо из чата.
+        var entryIDs: [UUID: PersistentIdentifier] = [:]
     }
 
     enum Turn: Identifiable, Equatable {
@@ -38,7 +40,6 @@ final class AssistantModel {
     func toggleListening(context: ModelContext) async {
         switch recorder.state {
         case .idle:
-            Speaker.shared.stop()
             do {
                 try await recorder.start()
             } catch {
@@ -47,7 +48,7 @@ final class AssistantModel {
         case .listening:
             let text = await recorder.stop()
             await handle(phrase: text, context: context)
-        case .finishing:
+        case .preparing, .finishing:
             break
         }
     }
@@ -81,17 +82,14 @@ final class AssistantModel {
                 candidates.append(await resolver.resolve(item))
             }
             append(.draft(Draft(items: candidates, method: .voice)))
-            Speaker.shared.say(spokenDraft(candidates))
         case .askSummary:
             let answer = await summary(context: context)
             append(.reply(id: UUID(), text: answer))
-            Speaker.shared.say(answer)
         case .undoLast:
             undoLast(context: context)
         case .unknown:
             let text = "Не понял. Скажи, например: «съел 200 грамм гречки с курицей» или «сколько я сегодня съел»."
             append(.reply(id: UUID(), text: text))
-            Speaker.shared.say("Не понял, повтори, пожалуйста.")
         }
     }
 
@@ -103,7 +101,6 @@ final class AssistantModel {
         do {
             let candidate = try await FoodPhotoRecognizer.recognize(photo, openFoodFacts: openFoodFacts)
             append(.draft(Draft(items: [candidate], method: candidate.source == .openFoodFacts ? .barcode : .photo)))
-            Speaker.shared.say(spokenDraft([candidate]))
         } catch {
             append(.error(id: UUID(), text: error.localizedDescription))
         }
@@ -127,7 +124,6 @@ final class AssistantModel {
         do {
             let candidate = try await openFoodFacts.product(barcode: barcode)
             append(.draft(Draft(items: [candidate], method: .barcode)))
-            Speaker.shared.say(spokenDraft([candidate]))
         } catch {
             append(.error(id: UUID(), text: error.localizedDescription))
         }
@@ -135,33 +131,66 @@ final class AssistantModel {
 
     // MARK: - Черновик
 
-    func update(draftID: UUID, items: [FoodCandidate]) {
+    /// Правка позиций. Если черновик уже записан — те же изменения сразу уходят в дневник.
+    func update(draftID: UUID, items: [FoodCandidate], context: ModelContext) {
         guard let index = draftIndex(draftID), case var .draft(draft) = turns[index] else { return }
+        if draft.isSaved {
+            let kept = Set(items.map(\.id))
+            for item in draft.items where !kept.contains(item.id) {
+                if let entry = entry(for: item.id, in: draft, context: context) { context.delete(entry) }
+                draft.entryIDs[item.id] = nil
+            }
+            for item in items {
+                entry(for: item.id, in: draft, context: context)?.apply(item)
+            }
+        }
         draft.items = items
-        turns[index] = .draft(draft)
+        if draft.items.isEmpty {
+            turns.remove(at: index)
+        } else {
+            turns[index] = .draft(draft)
+        }
     }
 
     func save(draftID: UUID, context: ModelContext) {
         guard let index = draftIndex(draftID), case var .draft(draft) = turns[index], !draft.isSaved else { return }
         let now = Date.now
+        var created: [(UUID, MealEntry)] = []
         for item in draft.items where item.grams > 0 {
+            let entry: MealEntry
             if item.source == .myRecipe, let name = item.recipeName,
                let recipe = try? context.fetch(FetchDescriptor<Recipe>(predicate: #Predicate { $0.name == name })).first {
-                let entry = MealEntry(recipe: recipe, grams: item.grams, eatenAt: now)
+                entry = MealEntry(recipe: recipe, grams: item.grams, eatenAt: now)
                 entry.inputMethod = draft.method.rawValue
-                context.insert(entry)
             } else {
-                context.insert(MealEntry(candidate: item, method: draft.method, eatenAt: now))
+                entry = MealEntry(candidate: item, method: draft.method, eatenAt: now)
             }
+            context.insert(entry)
+            created.append((item.id, entry))
+        }
+        // Сохраняем сразу, чтобы у записей были постоянные id для правки из чата.
+        try? context.save()
+        for (itemID, entry) in created {
+            draft.entryIDs[itemID] = entry.persistentModelID
         }
         draft.isSaved = true
         turns[index] = .draft(draft)
-        let kcal = draft.items.totalNutrition.kcal
-        Speaker.shared.say("Записал, \(Int(kcal.rounded())) килокалорий.")
     }
 
-    func discard(draftID: UUID) {
+    /// Убрать карточку; если она уже записана — удалить и записи из дневника.
+    func discard(draftID: UUID, context: ModelContext) {
+        if let index = draftIndex(draftID), case let .draft(draft) = turns[index], draft.isSaved {
+            for item in draft.items {
+                if let entry = entry(for: item.id, in: draft, context: context) { context.delete(entry) }
+            }
+        }
         turns.removeAll { $0.id == draftID }
+    }
+
+    private func entry(for itemID: UUID, in draft: Draft, context: ModelContext) -> MealEntry? {
+        guard let id = draft.entryIDs[itemID] else { return nil }
+        // Запись могли уже удалить в «Дневнике» — тогда её просто нет.
+        return try? context.fetch(FetchDescriptor<MealEntry>(predicate: #Predicate { $0.persistentModelID == id })).first
     }
 
     func saveToMyProducts(_ candidate: FoodCandidate, context: ModelContext) {
@@ -180,7 +209,6 @@ final class AssistantModel {
         let text = "Удалил «\(last.recipeName)», \(last.kcal.formattedKcal) ккал."
         context.delete(last)
         append(.reply(id: UUID(), text: text))
-        Speaker.shared.say(text)
     }
 
     private func summary(context: ModelContext) async -> String {
@@ -190,16 +218,6 @@ final class AssistantModel {
         let analytics = QualityAnalytics.make(entries.map(\.analyticsEntry))
         let facts = analytics.summaryFacts(today: today, goalKcal: goals.goal(on: .now)?.kcal)
         return await OnDeviceAI.summarize(facts: facts) ?? facts
-    }
-
-    private func spokenDraft(_ items: [FoodCandidate]) -> String {
-        let names = items.map(\.name).joined(separator: ", ")
-        let kcal = Int(items.totalNutrition.kcal.rounded())
-        var text = "\(names): \(kcal) килокалорий."
-        if items.contains(where: { $0.nova == .ultraProcessed }) {
-            text += " Есть ультраобработанное."
-        }
-        return text + " Записать?"
     }
 
     private func append(_ turn: Turn) {
@@ -219,6 +237,21 @@ final class AssistantModel {
 }
 
 extension MealEntry {
+    /// Обновить снимок записи по исправленной позиции.
+    func apply(_ item: FoodCandidate) {
+        let nutrition = item.nutrition
+        grams = item.grams
+        protein = nutrition.protein
+        fat = nutrition.fat
+        carbs = nutrition.carbs
+        kcal = nutrition.kcal
+        // У записи по рецепту оценка и NOVA считаются по рецепту — их не трогаем.
+        guard recipe == nil else { return }
+        recipeName = item.displayName
+        novaGroup = item.nova?.rawValue
+        score = item.score.value
+    }
+
     var analyticsEntry: QualityAnalytics.Entry {
         QualityAnalytics.Entry(eatenAt: eatenAt, name: recipeName, kcal: kcal, nova: novaGroup, score: score)
     }
