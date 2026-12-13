@@ -146,7 +146,8 @@ struct AssistantView: View {
         }
         .padding(.top, 12)
         // Нижняя панель вкладок лежит поверх экрана — поднимаем кнопки над ней.
-        .padding(.bottom, BottomBar.reservedHeight)
+        // С клавиатурой панель вкладок спрятана, поэтому поле садится прямо на клавиатуру.
+        .padding(.bottom, typingFocused ? 8 : BottomBar.reservedHeight)
         .frame(maxWidth: .infinity)
         .background {
             // Мягкий переход от ленты к кнопкам вместо серой плашки.
@@ -186,42 +187,57 @@ struct AssistantView: View {
         }
     }
 
-    /// Поле ввода в виде капсулы, как в Сообщениях: слева — вернуться к голосу, справа — отправить.
+    /// Поле ввода как в «Сообщениях»: тонкая рамка-капсула, растёт до 5 строк,
+    /// Return отправляет, кнопка ↑ появляется внутри поля, когда есть текст.
     private var typingBar: some View {
-        HStack(spacing: 10) {
+        HStack(alignment: .bottom, spacing: 8) {
             Button {
                 typingFocused = false
                 isTyping = false
             } label: {
                 Image(systemName: "mic.fill")
-                    .font(.body.weight(.semibold))
-                    .frame(width: 44, height: 44)
-                    .background(.background.secondary, in: Circle())
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 36, height: 36)
+                    .background(Color(.secondarySystemFill), in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Говорить голосом")
 
-            HStack(spacing: 6) {
-                TextField("150 г творога и банан", text: $typedPhrase, axis: .vertical)
-                    .lineLimit(1...4)
+            HStack(alignment: .bottom, spacing: 4) {
+                TextField("Что съел?", text: $typedPhrase, axis: .vertical)
+                    .lineLimit(1...5)
                     .focused($typingFocused)
                     .submitLabel(.send)
-                    .onSubmit(sendTyped)
-                Button(action: sendTyped) {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 30))
-                        .symbolRenderingMode(.hierarchical)
+                    .padding(.vertical, 8)
+                    .onChange(of: typedPhrase) { _, value in
+                        // В многострочном поле Return вставляет перенос — считаем его отправкой.
+                        guard value.contains("\n") else { return }
+                        typedPhrase = value.replacingOccurrences(of: "\n", with: " ")
+                        sendTyped()
+                    }
+                if !trimmedTyped.isEmpty {
+                    Button(action: sendTyped) {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.system(size: 28))
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    .padding(.bottom, 4)
+                    .accessibilityLabel("Отправить")
+                    .transition(.scale.combined(with: .opacity))
                 }
-                .disabled(trimmedTyped.isEmpty)
-                .accessibilityLabel("Отправить")
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 6)
-            .padding(.vertical, 6)
-            .frame(minHeight: 44)
-            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 22))
+            .padding(.leading, 14)
+            .padding(.trailing, 4)
+            .frame(minHeight: 36)
+            .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(Color(.separator), lineWidth: 0.5)
+            )
+            .animation(.snappy(duration: 0.2), value: trimmedTyped.isEmpty)
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
     }
 
     private func circleButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {

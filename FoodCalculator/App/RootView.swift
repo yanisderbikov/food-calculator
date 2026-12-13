@@ -29,6 +29,7 @@ enum AppTab: Hashable, CaseIterable, Identifiable {
 struct RootView: View {
     @State private var selection: AppTab = .assistant
     @State private var isQuickAdding = false
+    @State private var isKeyboardVisible = false
 
     var body: some View {
         TabView(selection: $selection) {
@@ -46,7 +47,16 @@ struct RootView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            BottomBar(selection: $selection) { isQuickAdding = true }
+            // С открытой клавиатурой панель вкладок не нужна и только мешает полю ввода.
+            if !isKeyboardVisible {
+                BottomBar(selection: $selection) { isQuickAdding = true }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+            isKeyboardVisible = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            isKeyboardVisible = false
         }
         .sheet(isPresented: $isQuickAdding) {
             AddMealView(day: .now)

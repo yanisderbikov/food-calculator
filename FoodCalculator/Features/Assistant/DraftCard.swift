@@ -85,9 +85,14 @@ struct DraftCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(item.displayName).font(.subheadline.weight(.semibold)).lineLimit(2)
-                        if item.source.isApproximate {
+                        if item.source.isApproximate, !item.needsReview {
                             Image(systemName: "sparkles").font(.caption2).foregroundStyle(.secondary)
                         }
+                    }
+                    if item.needsReview {
+                        Label(reviewHint(item), systemImage: "exclamationmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
                     }
                     HStack(spacing: 6) {
                         NovaBadge(nova: item.nova)
@@ -115,6 +120,12 @@ struct DraftCard: View {
             Button("Изменить", systemImage: "pencil") { editingIndex = index }
             Button("Убрать", systemImage: "trash", role: .destructive) { remove(at: index) }
         }
+    }
+
+    private func reviewHint(_ item: FoodCandidate) -> String {
+        let heard = item.heardAs.map { "«\($0)»" } ?? "это"
+        if item.per100g.kcal <= 0 { return "Не нашёл \(heard) — нажми, чтобы ввести БЖУ" }
+        return "Услышал \(heard) — проверь, \(item.source.title)"
     }
 
     private func remove(at index: Int) {
