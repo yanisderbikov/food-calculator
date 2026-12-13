@@ -1,12 +1,13 @@
 import SwiftUI
 
 enum AppTab: Hashable, CaseIterable, Identifiable {
-    case diary, progress, recipes
+    case assistant, diary, progress, recipes
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .assistant: "Ассистент"
         case .diary: "Дневник"
         case .progress: "Прогресс"
         case .recipes: "Рецепты"
@@ -15,6 +16,7 @@ enum AppTab: Hashable, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
+        case .assistant: "mic"
         case .diary: "fork.knife"
         case .progress: "chart.bar.xaxis"
         case .recipes: "book.closed"
@@ -25,11 +27,14 @@ enum AppTab: Hashable, CaseIterable, Identifiable {
 /// Корневой экран. `TabView` держит состояние вкладок, а системный таб-бар скрыт:
 /// вместо него снизу одна группа «вкладки + «+»», выровненная по центру.
 struct RootView: View {
-    @State private var selection: AppTab = .diary
+    @State private var selection: AppTab = .assistant
     @State private var isQuickAdding = false
 
     var body: some View {
         TabView(selection: $selection) {
+            Tab(value: AppTab.assistant) {
+                AssistantView().toolbar(.hidden, for: .tabBar)
+            }
             Tab(value: AppTab.diary) {
                 DiaryView().toolbar(.hidden, for: .tabBar)
             }

@@ -26,6 +26,8 @@ struct ProgressTabView: View {
                     Text("Последние 7 дней")
                 }
 
+                QualitySection(analytics: QualityAnalytics.make(entries.map(\.analyticsEntry)))
+
                 goalSection
 
                 Section("По дням") {

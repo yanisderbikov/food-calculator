@@ -29,6 +29,10 @@
 		AA0000000000000000000061 /* FoodCalculatorUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FoodCalculatorUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXBuildFile section */
+		AA0000000000000000000091 /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA0000000000000000000090 /* WhisperKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		AA0000000000000000000012 /* FoodCalculator */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -52,6 +56,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA0000000000000000000091 /* WhisperKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +117,7 @@
 			);
 			name = FoodCalculator;
 			packageProductDependencies = (
+				AA0000000000000000000090 /* WhisperKit */,
 			);
 			productName = FoodCalculator;
 			productReference = AA0000000000000000000011 /* FoodCalculator.app */;
@@ -196,6 +202,9 @@
 			);
 			mainGroup = AA0000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AA0000000000000000000089 /* XCRemoteSwiftPackageReference "WhisperKit" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = AA0000000000000000000003 /* Products */;
 			projectDirPath = "";
@@ -331,7 +340,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Food Calc";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы сфотографировать этикетку и заполнить БЖУ продукта.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы узнать продукт по штрихкоду, фото или этикетке.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Микрофон нужен, чтобы записывать еду голосом.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Распознавание речи превращает твою фразу в список продуктов.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -368,7 +379,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Food Calc";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы сфотографировать этикетку и заполнить БЖУ продукта.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Камера нужна, чтобы узнать продукт по штрихкоду, фото или этикетке.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Микрофон нужен, чтобы записывать еду голосом.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Распознавание речи превращает твою фразу в список продуктов.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -505,6 +518,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AA0000000000000000000089 /* XCRemoteSwiftPackageReference "WhisperKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/argmaxinc/WhisperKit";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.1.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AA0000000000000000000090 /* WhisperKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000089 /* XCRemoteSwiftPackageReference "WhisperKit" */;
+			productName = WhisperKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = AA0000000000000000000001 /* Project object */;
 }

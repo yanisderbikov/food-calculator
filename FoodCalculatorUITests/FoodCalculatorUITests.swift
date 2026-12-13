@@ -14,6 +14,7 @@ final class FoodCalculatorUITests: XCTestCase {
     }
 
     func testSwipeToDeleteMealEntry() {
+        app.buttons["Дневник"].tap()
         let lunch = app.staticTexts["Обед: рис с курицей"]
         XCTAssertTrue(lunch.waitForExistence(timeout: 5))
 
@@ -41,6 +42,10 @@ final class FoodCalculatorUITests: XCTestCase {
     }
 
     func testScreensTour() {
+        // Стартовая вкладка — «Ассистент» (голос и камера).
+        XCTAssertTrue(app.buttons["Сказать, что съел"].waitForExistence(timeout: 5))
+        snapshot("00-assistant")
+        app.buttons["Дневник"].tap()
         XCTAssertTrue(app.staticTexts["Овсянка с бананом"].waitForExistence(timeout: 5))
         snapshot("01-diary")
 
